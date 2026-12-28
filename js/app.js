@@ -262,15 +262,9 @@
     return h + '<div id="hist-list">' + historyList() + '</div>';
   }
 
-  function historyList() {
-    var h = '';
-    var list = store.search(ui.q, ui.filter);
-    if (!list.length) {
-      return '<div class="empty">' + (store.entries.length ? 'No entries match your search.' : 'No entries yet. Tap + to add one.') + '</div>';
-    }
-    var shown = list.slice(0, ui.limit);
-    var groups = [];
-    shown.forEach(function (e) {
+  function dateGroups(items) {
+    var h = '', groups = [];
+    items.forEach(function (e) {
       var g = groups[groups.length - 1];
       if (!g || g.date !== e.date) groups.push(g = { date: e.date, items: [] });
       g.items.push(e);
@@ -280,8 +274,34 @@
       h += '<div class="datehead"><span>' + esc(dayLabel(g.date)) + '</span><span>' + (net ? money(net, { sign: true }) : '') + '</span></div>';
       h += '<div class="card list">' + g.items.map(entryRow).join('') + '</div>';
     });
-    if (list.length > shown.length) {
-      h += '<div style="margin-top:14px"><button class="btn secondary" data-act="more">Show more (' + (list.length - shown.length) + ')</button></div>';
+    return h;
+  }
+
+  function historyList() {
+    var h = '';
+    var list = store.search(ui.q, ui.filter);
+    if (!list.length) {
+      return '<div class="empty">' + (store.entries.length ? 'No entries match your search.' : 'No entries yet. Tap + to add one.') + '</div>';
+    }
+    var today = C.todayStr();
+    // upcoming: nearest first; past and today: newest first
+    var up = list.filter(function (e) { return e.date > today; }).reverse();
+    var past = list.filter(function (e) { return e.date <= today; });
+    if (up.length) {
+      var showUp = ui.upAll ? up : up.slice(0, 3);
+      h += '<div class="section-title" style="margin-top:12px">Upcoming (' + up.length + ')</div>';
+      h += dateGroups(showUp);
+      if (up.length > 3) {
+        h += '<div style="margin-top:10px"><button class="btn secondary" data-act="up-all">' +
+          (ui.upAll ? 'Show fewer upcoming' : 'Show all upcoming (' + up.length + ')') + '</button></div>';
+      }
+      h += '<div class="section-title">Today and earlier</div>';
+      if (!past.length) h += '<div class="empty">Nothing yet.</div>';
+    }
+    var shown = past.slice(0, ui.limit);
+    h += dateGroups(shown);
+    if (past.length > shown.length) {
+      h += '<div style="margin-top:14px"><button class="btn secondary" data-act="more">Show more (' + (past.length - shown.length) + ')</button></div>';
     }
     return h;
   }
@@ -492,7 +512,7 @@
       var amt = r.type === 'income' ? money(r.amount, { sign: true }) : r.type === 'expense' ? money(-r.amount, { sign: true }) : money(r.amount);
       return '<button class="row" data-act="edit-rule" data-id="' + esc(r.id) + '"' + (ended ? ' style="opacity:.55"' : '') + '><div class="grow"><div class="title">' + esc(title) + '</div>' +
         '<div class="sub">' + esc(sub) + '</div></div><div class="amt ' + (r.type === 'income' ? 'pos' : '') + '">' + amt + '</div><span class="chev">›</span></button>';
-    }).join('') + '</div><p class="note">Entries for the next 30 days are always in History, so you can edit or delete an upcoming one early. Editing here changes the whole series.</p>';
+    }).join('') + '</div><p class="note">Every entry up to the End date is already in History (or the next 12 months when there is no End date), so you can edit or delete an upcoming one early. Editing here changes the whole series.</p>';
     return h;
   }
 
@@ -660,7 +680,7 @@
       h += '</div>';
       if (f.freq !== 'none') {
         h += '<p class="note">' + (mode === 'new'
-          ? 'Entries for the next 30 days are added now, and later ones are added as the dates get closer. Leave End date empty to keep going.'
+          ? 'All entries up to the End date are added as soon as you save. With no End date, the next 12 months are added and kept topped up.'
           : seriesRule ? 'Changes to Repeat and End date apply when you choose “This and following” or “All entries”.' : 'This entry becomes the first of a repeating series.') + '</p>';
       }
       h += '<div class="err" id="f-err"></div>';
@@ -798,6 +818,7 @@
       case 'month': ui.month = C.addMonthsKey(ui.month, +t.getAttribute('data-d')); render(); break;
       case 'filter': ui.filter = t.getAttribute('data-v'); ui.limit = 150; render(); break;
       case 'more': ui.limit += 300; render(); break;
+      case 'up-all': ui.upAll = !ui.upAll; render(); break;
       case 'edit-entry': openEntryForm({ entry: store.entry(id) }); break;
       case 'edit-budgets': openBudgetSheet(); break;
       case 'page': ui.page = t.getAttribute('data-v') || null; render(); window.scrollTo(0, 0); break;

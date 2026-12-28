@@ -181,8 +181,10 @@
   function Store(backend, opts) {
     this.backend = backend;
     this.today = (opts && opts.today) || function () { return todayStr(); };
-    // repeating entries are created this many days ahead, so upcoming ones can be seen, edited or deleted early
-    this.aheadDays = (opts && opts.aheadDays != null) ? opts.aheadDays : 30;
+    // A series with an end date is created in full when it is set up (up to maxYears ahead).
+    // A series with no end date is kept filled this many days ahead and topped up when the app opens.
+    this.aheadDays = (opts && opts.aheadDays != null) ? opts.aheadDays : 365;
+    this.maxYears = (opts && opts.maxYears) || 10;
     this.entries = [];
     this.categories = [];
     this.methods = [];
@@ -331,7 +333,9 @@
 
   // create entries for all occurrences up to the look-ahead date that aren't created yet
   Store.prototype._generateRule = function (rule) {
-    var until = addDays(this.today(), this.aheadDays);
+    var today = this.today();
+    var cap = (+today.slice(0, 4) + this.maxYears) + today.slice(4);
+    var until = rule.endDate ? minD(rule.endDate, cap) : addDays(today, this.aheadDays);
     var self = this;
     var dates = occurrencesBetween(rule, rule.generatedUntil, until);
     dates.forEach(function (d) { self._put('entries', self._makeOcc(rule, d)); });
