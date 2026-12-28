@@ -16,4 +16,6 @@ A personal income and expense tracker for iPhone. It is a static web app (PWA): 
 - `sw.js` (offline cache), `manifest.webmanifest`, `icons/`
 
 ## Updating
-After changing any file, bump `CACHE` in `sw.js` (for example `money-v2`) so installed copies pick up the new version.
+After changing any file, bump `CACHE` in `sw.js` (for example `money-v10`) so installed copies pick up the new version.
+
+The `?v=` number on the CSS and JS links in `index.html` (and in `sw.js`) should be raised together with `CACHE`, so a phone never mixes old and new files.

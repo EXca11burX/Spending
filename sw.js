@@ -1,7 +1,7 @@
 /* Offline support: load from the network when online, and from the cache when offline. */
-var CACHE = 'money-v8';
+var CACHE = 'money-v9';
 var FILES = [
-  './', './index.html', './css/app.css', './js/core.js', './js/app.js', './manifest.webmanifest',
+  './', './index.html', './css/app.css?v=9', './js/core.js?v=9', './js/app.js?v=9', './manifest.webmanifest',
   './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png'
 ];
 self.addEventListener('install', function (e) {
