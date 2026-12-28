@@ -149,6 +149,14 @@ img.mini { width: 18px; height: 18px; border-radius: 5px; object-fit: cover; ver
 .legend .nm { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .legend .pc { color: var(--muted); font-variant-numeric: tabular-nums; }
 .catlist .row { min-height: 44px; }
+.catblock + .catblock { border-top: 0.5px solid var(--line); }
+.catlist .catblock .row + .row { border-top: 0; }
+.notes { padding: 0 16px 10px 38px; margin-top: -4px; }
+.noteline { display: flex; align-items: baseline; gap: 8px; font-size: 14px; color: var(--muted); padding: 2px 0; }
+.noteline .nn { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); opacity: 0.85; }
+.noteline .nn.muted { color: var(--muted); opacity: 1; }
+.noteline .nc { font-size: 12px; }
+.noteline .na { font-variant-numeric: tabular-nums; }
 
 /* budgets */
 .bar { height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; margin-top: 6px; }

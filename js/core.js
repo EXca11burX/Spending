@@ -609,13 +609,19 @@
   };
 
   Store.prototype.monthSummary = function (key) {
-    var income = 0, expense = 0, byCat = { income: {}, expense: {} };
+    var income = 0, expense = 0, byCat = { income: {}, expense: {} }, byNote = { income: {}, expense: {} };
     this.entries.forEach(function (e) {
       if (monthKey(e.date) !== key || e.type === 'transfer') return;
       if (e.type === 'income') income += e.amount; else expense += e.amount;
       byCat[e.type][e.categoryId] = (byCat[e.type][e.categoryId] || 0) + e.amount;
+      // entries in a category with exactly the same note (spaces at the ends ignored) add up together
+      var notes = byNote[e.type][e.categoryId] = byNote[e.type][e.categoryId] || {};
+      var n = (e.note || '').trim();
+      var g = notes[n] = notes[n] || { amount: 0, count: 0 };
+      g.amount = round2(g.amount + e.amount);
+      g.count += 1;
     });
-    return { income: round2(income), expense: round2(expense), net: round2(income - expense), byCat: byCat };
+    return { income: round2(income), expense: round2(expense), net: round2(income - expense), byCat: byCat, byNote: byNote };
   };
 
   // budget status for a month: [{cat, spent, budget, pct, level}]

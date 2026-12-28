@@ -242,10 +242,21 @@
           return '<div class="li"><span class="sw" style="background:' + catColor(it.cat) + '"></span><span class="nm">' +
             esc(it.cat ? it.cat.name : '—') + '</span><span class="pc">' + Math.round(total ? it.amt / total * 100 : 0) + '%</span></div>';
         }).join('') + (items.length > 6 ? '<div class="li muted small">+' + (items.length - 6) + ' more</div>' : '') + '</div></div>';
+      var notesOf = s.byNote[ui.chartType];
       h += '<div class="catlist">' + items.map(function (it) {
-        return '<div class="row"><span class="sw" style="width:10px;height:10px;border-radius:3px;background:' + catColor(it.cat) + '"></span>' +
+        var row = '<div class="row"><span class="sw" style="width:10px;height:10px;border-radius:3px;background:' + catColor(it.cat) + '"></span>' +
           '<div class="grow"><div class="title">' + catLabel(it.cat) + '</div></div>' +
           '<div class="amt">' + money(it.amt) + '</div></div>';
+        var groups = notesOf[it.cat ? it.cat.id : null] || {};
+        var keys = Object.keys(groups);
+        // show the breakdown only when at least one entry has a note
+        if (!keys.some(function (k) { return k; })) return '<div class="catblock">' + row + '</div>';
+        keys.sort(function (a, b) { return (a ? 0 : 1) - (b ? 0 : 1) || groups[b].amount - groups[a].amount; });
+        return '<div class="catblock">' + row + '<div class="notes">' + keys.map(function (k) {
+          var g = groups[k];
+          return '<div class="noteline"><span class="nn' + (k ? '' : ' muted') + '">• ' + esc(k || 'No note') + '</span>' +
+            (g.count > 1 ? '<span class="nc">' + g.count + '×</span>' : '') + '<span class="na">' + money(g.amount) + '</span></div>';
+        }).join('') + '</div></div>';
       }).join('') + '</div>';
     }
     h += '</div>';
@@ -265,7 +276,7 @@
       var label = m.kind === 'card' ? (b <= 0 ? 'Owed ' + money(-b) : 'Credit ' + money(b)) : money(b);
       return '<div class="row"><div class="grow"><div class="title">' + esc(m.name) + '</div>' +
         (m.name === C.KIND_LABEL[m.kind] ? '' : '<div class="sub">' + esc(C.KIND_LABEL[m.kind]) + '</div>') + '</div><div class="amt ' + (m.kind === 'card' && b < 0 ? 'neg' : b < 0 ? 'neg' : '') + '">' + label + '</div></div>';
-    }).join('') + '<div class="row"><div class="grow"><div class="title"><b>Total</b></div><div class="sub">Cash and bank minus card balances owed</div></div>' +
+    }).join('') + '<div class="row"><div class="grow"><div class="title"><b>Total</b></div><div class="sub">Cash and bank minus card debt</div></div>' +
       '<div class="amt ' + (net < 0 ? 'neg' : '') + '">' + money(net) + '</div></div></div>';
     return h;
   }
@@ -299,6 +310,13 @@
     h += '<div class="chips" style="margin-bottom:4px">' + ['all', 'expense', 'income', 'transfer'].map(function (t) {
       return '<button class="chip ' + (ui.filter === t ? 'on' : '') + '" data-act="filter" data-v="' + t + '">' + (t === 'all' ? 'All' : C.TYPE_LABEL[t]) + '</button>';
     }).join('') + '</div>';
+    if (ui.filter !== 'transfer') {
+      var cats = ui.filter === 'all' ? store.catsOf('expense').concat(store.catsOf('income')) : store.catsOf(ui.filter);
+      h += '<div class="chips" style="margin-bottom:4px"><button class="chip ' + (!ui.cat ? 'on' : '') + '" data-act="catfilter" data-v="">All categories</button>' +
+        cats.map(function (c) {
+          return '<button class="chip ' + (ui.cat === c.id ? 'on' : '') + '" data-act="catfilter" data-v="' + esc(c.id) + '">' + catLabel(c) + '</button>';
+        }).join('') + '</div>';
+    }
     return h + '<div id="hist-list">' + historyList() + '</div>';
   }
 
@@ -388,6 +406,7 @@
     var h = '';
     var searching = !!ui.q.trim();
     var list = searching ? store.search(ui.q, ui.filter) : store.monthEntries(ui.month, ui.filter);
+    if (ui.cat) list = list.filter(function (e) { return e.categoryId === ui.cat; });
     if (searching) h += '<p class="note" style="margin-top:4px">Results from all months</p>';
     else {
       var inc = 0, exp = 0;
@@ -986,7 +1005,12 @@
     var id = t.getAttribute('data-id');
     switch (act) {
       case 'month': ui.month = C.addMonthsKey(ui.month, +t.getAttribute('data-d')); ui.limit = 150; render(); break;
-      case 'filter': ui.filter = t.getAttribute('data-v'); ui.limit = 150; render(); break;
+      case 'filter':
+        ui.filter = t.getAttribute('data-v'); ui.limit = 150;
+        var sel = store.cat(ui.cat);
+        if (!sel || ui.filter === 'transfer' || (ui.filter !== 'all' && sel.type !== ui.filter)) ui.cat = null;
+        render(); break;
+      case 'catfilter': ui.cat = t.getAttribute('data-v') || null; ui.limit = 150; render(); break;
       case 'more': ui.limit += 300; render(); break;
       case 'up-all': ui.upAll = !ui.upAll; render(); break;
       case 'edit-entry': closeSwipe(); openEntryForm({ entry: store.entry(id) }); break;
