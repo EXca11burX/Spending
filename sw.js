@@ -1,5 +1,5 @@
 /* Offline support: load from the network when online, and from the cache when offline. */
-var CACHE = 'money-v4';
+var CACHE = 'money-v5';
 var FILES = [
   './', './index.html', './css/app.css', './js/core.js', './js/app.js', './manifest.webmanifest',
   './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png'

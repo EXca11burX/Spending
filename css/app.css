@@ -121,6 +121,22 @@ button { cursor: pointer; }
 .iconpick button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, var(--card)); box-shadow: 0 0 0 1px var(--accent) inset; }
 .monthsum { display: flex; gap: 16px; font-size: 14px; color: var(--muted); margin: 2px 4px 0; font-variant-numeric: tabular-nums; }
 .monthsum b { font-weight: 600; }
+.dot.img { overflow: hidden; background: var(--card2); }
+.dot.img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.iconhead .dot.img { width: 64px; height: 64px; }
+img.mini { width: 18px; height: 18px; border-radius: 5px; object-fit: cover; vertical-align: -3px; }
+.catgrid button .ci-img { width: 26px; height: 26px; border-radius: 7px; object-fit: cover; }
+.swipe { position: relative; overflow: hidden; }
+.swipe + .swipe { border-top: 0.5px solid var(--line); }
+.swipe .fg { position: relative; z-index: 1; background: var(--card); touch-action: pan-y; will-change: transform; }
+.sw-left, .sw-right { position: absolute; top: 0; bottom: 0; display: flex; visibility: hidden; }
+.sw-left { left: 0; }
+.sw-right { right: 0; }
+.swipe.show-left .sw-left, .swipe.show-right .sw-right { visibility: visible; }
+.sw-left button, .sw-right button { border: 0; color: #fff; font-size: 15px; font-weight: 600; padding: 0; }
+.sw-edit { width: 84px; background: #8e8e93; }
+.sw-dup { width: 84px; background: var(--accent); }
+.sw-del { width: 88px; background: var(--red); }
 .badge { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 6px; background: var(--card2); color: var(--muted); margin-left: 6px; vertical-align: 1px; }
 .empty { text-align: center; color: var(--muted); padding: 28px 16px; }
 .datehead { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin: 16px 4px 6px; }

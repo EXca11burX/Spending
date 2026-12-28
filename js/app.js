@@ -67,11 +67,38 @@
   function catDot(c) {
     if (!c) return '<span class="dot" style="background:#8e8e93">?</span>';
     var col = catColor(c);
+    if (c.image && C.isIconImage(c.image)) return '<span class="dot img"><img src="' + esc(c.image) + '" alt=""></span>';
     if (c.icon) return '<span class="dot icon" style="background:' + col + '33">' + esc(c.icon) + '</span>';
     return '<span class="dot" style="background:' + col + '">' + esc(c.name.charAt(0)) + '</span>';
   }
+  function catIconInline(c) {
+    if (c && c.image && C.isIconImage(c.image)) return '<img class="mini" src="' + esc(c.image) + '" alt=""> ';
+    if (c && c.icon) return esc(c.icon) + ' ';
+    return '';
+  }
   function catLabel(c) {
-    return c ? (c.icon ? esc(c.icon) + ' ' : '') + esc(c.name) : '—';
+    return c ? catIconInline(c) + esc(c.name) : '—';
+  }
+  // shrink a picture to a square icon (center crop) and return it as a small JPEG data URL
+  function makeIcon(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        var S = 128, side = Math.min(img.naturalWidth, img.naturalHeight);
+        if (!side) { URL.revokeObjectURL(url); reject(new Error('empty')); return; }
+        var cv = document.createElement('canvas');
+        cv.width = S; cv.height = S;
+        var ctx = cv.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, S, S);
+        ctx.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, S, S);
+        URL.revokeObjectURL(url);
+        resolve(cv.toDataURL('image/jpeg', 0.82));
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('unreadable')); };
+      img.src = url;
+    });
   }
 
   function toast(msg) {
@@ -285,9 +312,67 @@
     groups.forEach(function (g) {
       var net = g.items.reduce(function (a, e) { return a + (e.type === 'income' ? e.amount : e.type === 'expense' ? -e.amount : 0); }, 0);
       h += '<div class="datehead"><span>' + esc(dayLabel(g.date)) + '</span><span>' + (net ? money(net, { sign: true }) : '') + '</span></div>';
-      h += '<div class="card list">' + g.items.map(entryRow).join('') + '</div>';
+      h += '<div class="card list">' + g.items.map(swipeRow).join('') + '</div>';
     });
     return h;
+  }
+
+  // History row with swipe actions: swipe right shows Edit and Duplicate, swipe left shows Delete
+  function swipeRow(e) {
+    return '<div class="swipe" data-id="' + esc(e.id) + '">' +
+      '<div class="sw-left"><button data-act="sw-edit" class="sw-edit">Edit</button><button data-act="sw-dup" class="sw-dup">Duplicate</button></div>' +
+      '<div class="sw-right"><button data-act="sw-del" class="sw-del">Delete</button></div>' +
+      entryRow(e).replace('class="row"', 'class="row fg"') + '</div>';
+  }
+
+  var SW_LEFT = 168, SW_RIGHT = 88;
+  var swipe = { el: null, open: null };
+  function setX(el, x, anim) {
+    el.style.transition = anim ? 'transform .2s ease' : 'none';
+    el.style.transform = x ? 'translateX(' + x + 'px)' : '';
+    var box = el.parentNode;
+    box.classList.toggle('show-left', x > 0);
+    box.classList.toggle('show-right', x < 0);
+  }
+  function closeSwipe(except) {
+    $$('#view .swipe .fg').forEach(function (fg) { if (fg !== except && fg.style.transform) setX(fg, 0, true); });
+    if (!except) swipe.open = null;
+  }
+  function bindSwipe() {
+    var v = $('#view');
+    var st = null;
+    v.addEventListener('pointerdown', function (ev) {
+      var fg = ev.target.closest('.swipe .fg');
+      if (!fg || ev.pointerType === 'mouse' && ev.button !== 0) { if (!ev.target.closest('.swipe')) closeSwipe(); return; }
+      var m = /translateX\((-?\d+(?:\.\d+)?)px\)/.exec(fg.style.transform || '');
+      st = { fg: fg, x0: ev.clientX, y0: ev.clientY, base: m ? +m[1] : 0, dx: 0, horiz: null, id: ev.pointerId };
+    });
+    v.addEventListener('pointermove', function (ev) {
+      if (!st || ev.pointerId !== st.id) return;
+      var dx = ev.clientX - st.x0, dy = ev.clientY - st.y0;
+      if (st.horiz === null) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        st.horiz = Math.abs(dx) > Math.abs(dy);
+        if (st.horiz) { closeSwipe(st.fg); try { st.fg.setPointerCapture(ev.pointerId); } catch (e) {} }
+      }
+      if (!st.horiz) return;
+      st.dx = dx;
+      var x = Math.max(-SW_RIGHT - 30, Math.min(SW_LEFT + 30, st.base + dx));
+      setX(st.fg, x, false);
+    });
+    function end(ev) {
+      if (!st || ev.pointerId !== st.id) return;
+      var s0 = st;
+      st = null;
+      if (!s0.horiz) return;
+      swipe.justSwiped = Date.now();
+      var x = s0.base + s0.dx;
+      var target = x > 60 ? SW_LEFT : x < -50 ? -SW_RIGHT : 0;
+      setX(s0.fg, target, true);
+      swipe.open = target ? s0.fg : null;
+    }
+    v.addEventListener('pointerup', end);
+    v.addEventListener('pointercancel', end);
   }
 
   // entries split into upcoming (nearest first) and today-and-earlier (newest first)
@@ -491,11 +576,16 @@
     var isNew = !c;
     c = c ? Object.assign({}, c) : { name: '', type: ui.catType, icon: '' };
     var icon = c.icon || '';
+    var image = c.image && C.isIconImage(c.image) ? c.image : '';
     var html = '<div class="sheethead"><button class="cancel">Cancel</button><h2>' + (isNew ? 'New category' : 'Edit category') + '</h2><button class="save">Save</button></div>' +
       '<div class="iconhead"><span id="c-prev"></span></div>' +
       '<div class="card"><div class="field"><label>Name</label><input id="c-name" value="' + esc(c.name) + '" placeholder="Category name"></div>' +
       '<div class="field"><label>Type</label><input disabled value="' + esc(C.TYPE_LABEL[c.type]) + '"></div>' +
       '<div class="field"><label>Own emoji</label><input id="c-emoji" placeholder="Type one" maxlength="16" value=""></div></div>' +
+      '<div class="card"><button class="row" id="c-photo"><div class="grow"><div class="title" style="color:var(--accent)">Use a picture…</div>' +
+      '<div class="sub">From Photos or Files. It is shrunk to icon size.</div></div></button>' +
+      '<button class="row" id="c-photo-x"><div class="grow"><div class="title" style="color:var(--red)">Remove picture</div></div></button></div>' +
+      '<input type="file" id="c-file" accept="image/*" hidden>' +
       '<div class="section-title" style="margin-top:4px">Icon</div><div class="iconpick">' +
       '<button data-icon="" class="none">None</button>' +
       ICON_CHOICES.map(function (e) { return '<button data-icon="' + esc(e) + '">' + esc(e) + '</button>'; }).join('') + '</div>' +
@@ -504,10 +594,11 @@
     var L = openLayer(html, 'sheet');
     function preview() {
       var name = $('#c-name', L.el).value.trim() || c.name || '?';
-      var fake = Object.assign({}, isNew ? { type: c.type } : store.cat(c.id), { name: name, icon: icon });
+      var fake = Object.assign({}, isNew ? { type: c.type } : store.cat(c.id), { name: name, icon: icon, image: image });
       if (isNew) fake.id = '__new';
       $('#c-prev', L.el).innerHTML = catDot(isNew ? Object.assign(fake, { type: c.type }) : fake);
-      $$('[data-icon]', L.el).forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-icon') === icon); });
+      $$('[data-icon]', L.el).forEach(function (b) { b.classList.toggle('on', !image && b.getAttribute('data-icon') === icon); });
+      $('#c-photo-x', L.el).style.display = image ? '' : 'none';
     }
     function firstGlyph(str) {
       str = (str || '').trim();
@@ -519,9 +610,18 @@
       return Array.from(str).slice(0, 2).join('');
     }
     $$('[data-icon]', L.el).forEach(function (b) {
-      b.onclick = function () { icon = b.getAttribute('data-icon'); $('#c-emoji', L.el).value = ''; preview(); };
+      b.onclick = function () { icon = b.getAttribute('data-icon'); image = ''; $('#c-emoji', L.el).value = ''; preview(); };
     });
-    $('#c-emoji', L.el).addEventListener('input', function () { var g = firstGlyph(this.value); if (g) { icon = g; preview(); } });
+    $('#c-emoji', L.el).addEventListener('input', function () { var g = firstGlyph(this.value); if (g) { icon = g; image = ''; preview(); } });
+    $('#c-photo', L.el).onclick = function () { $('#c-file', L.el).click(); };
+    $('#c-photo-x', L.el).onclick = function () { image = ''; preview(); };
+    $('#c-file', L.el).onchange = function () {
+      var f = this.files && this.files[0];
+      this.value = '';
+      if (!f) return;
+      makeIcon(f).then(function (data) { image = data; preview(); })
+        .catch(function () { $('#c-err', L.el).textContent = 'That picture couldn\'t be opened. Try another one.'; });
+    };
     $('#c-name', L.el).addEventListener('input', preview);
     preview();
     $('.cancel', L.el).onclick = L.close;
@@ -530,8 +630,14 @@
       if (!name) { $('#c-err', L.el).textContent = 'Enter a name.'; return; }
       var dup = store.catsOf(c.type).some(function (x) { return x.name === name && x.id !== c.id; });
       if (dup) { $('#c-err', L.el).textContent = 'That category already exists.'; return; }
-      if (isNew) store.saveCategory({ name: name, type: c.type, icon: icon });
-      else store.saveCategory(Object.assign(store.cat(c.id), { name: name, icon: icon }));
+      var pic = image || undefined;
+      if (isNew) store.saveCategory({ name: name, type: c.type, icon: icon, image: pic });
+      else {
+        var real = store.cat(c.id);
+        Object.assign(real, { name: name, icon: icon });
+        if (pic) real.image = pic; else delete real.image;
+        store.saveCategory(real);
+      }
       L.close();
       save('Saved');
     };
@@ -674,12 +780,15 @@
   // opts: { entry } | { rule } | {}
   function openEntryForm(opts) {
     opts = opts || {};
-    var e = opts.entry, rule = opts.rule;
+    var e = opts.entry, rule = opts.rule, copy = opts.copyOf;
     var seriesRule = e && e.recurringId ? store.rule(e.recurringId) : rule || null;
     var mode = rule ? 'rule' : e ? 'edit' : 'new';
     var src = rule || e;
     var lastM = store.meta.lastMethod || {};
-    var f = src ? {
+    var f = copy ? {
+      type: copy.type, amount: copy.amount, categoryId: copy.categoryId, methodId: copy.methodId, toMethodId: copy.toMethodId,
+      date: C.todayStr(), note: copy.note || '', freq: 'none', endDate: ''
+    } : src ? {
       type: src.type, amount: src.amount, categoryId: src.categoryId, methodId: src.methodId, toMethodId: src.toMethodId,
       date: rule ? rule.startDate : e.date, note: src.note || '',
       freq: seriesRule ? seriesRule.freq : 'none', endDate: seriesRule ? (seriesRule.endDate || '') : ''
@@ -695,7 +804,7 @@
     }
     if (!f.methodId) f.methodId = defaultMethod(f.type);
 
-    var title = mode === 'new' ? 'New entry' : mode === 'rule' ? 'Edit series' : 'Edit entry';
+    var title = copy ? 'Duplicate entry' : mode === 'new' ? 'New entry' : mode === 'rule' ? 'Edit series' : 'Edit entry';
     var L = openLayer('', 'sheet');
 
     function methodOptions(sel, placeholder) {
@@ -713,7 +822,7 @@
       h += '<div class="amount-wrap"><span class="cur">฿</span><input id="f-amount" inputmode="decimal" placeholder="0" aria-label="Amount" value="' + esc(f.amount === '' ? '' : f.amount) + '"></div>';
       if (f.type !== 'transfer') {
         h += '<div class="section-title" style="margin-top:4px">Category</div><div class="catgrid">' + cats.map(function (c) {
-          return '<button data-cat="' + esc(c.id) + '" class="' + (f.categoryId === c.id ? 'on' : '') + '">' + (c.icon ? '<span class="ci">' + esc(c.icon) + '</span>' : '') + '<span>' + esc(c.name) + '</span></button>';
+          return '<button data-cat="' + esc(c.id) + '" class="' + (f.categoryId === c.id ? 'on' : '') + '">' + (c.image && C.isIconImage(c.image) ? '<img class="ci-img" src="' + esc(c.image) + '" alt="">' : c.icon ? '<span class="ci">' + esc(c.icon) + '</span>' : '') + '<span>' + esc(c.name) + '</span></button>';
         }).join('') + '</div>';
       }
       h += '<div class="card" style="margin-top:16px">';
@@ -857,6 +966,10 @@
 
   // ---------- events ----------
   function onViewClick(ev) {
+    // the click that ends a swipe gesture lands on the row itself; ignore it
+    if (swipe.justSwiped && Date.now() - swipe.justSwiped < 350 && ev.target.closest('.swipe .fg')) { ev.preventDefault(); return; }
+    var openFg = ev.target.closest('.swipe .fg');
+    if (openFg && openFg.style.transform) { closeSwipe(); return; }
     var t = ev.target.closest('[data-act]');
     var seg = ev.target.closest('[data-seg] button');
     if (seg && !t) {
@@ -876,7 +989,10 @@
       case 'filter': ui.filter = t.getAttribute('data-v'); ui.limit = 150; render(); break;
       case 'more': ui.limit += 300; render(); break;
       case 'up-all': ui.upAll = !ui.upAll; render(); break;
-      case 'edit-entry': openEntryForm({ entry: store.entry(id) }); break;
+      case 'edit-entry': closeSwipe(); openEntryForm({ entry: store.entry(id) }); break;
+      case 'sw-edit': closeSwipe(); openEntryForm({ entry: store.entry(t.closest('.swipe').getAttribute('data-id')) }); break;
+      case 'sw-dup': closeSwipe(); openEntryForm({ copyOf: store.entry(t.closest('.swipe').getAttribute('data-id')) }); break;
+      case 'sw-del': swipeDelete(t.closest('.swipe').getAttribute('data-id')); break;
       case 'edit-budgets': openBudgetSheet(); break;
       case 'page': ui.page = t.getAttribute('data-v') || null; render(); window.scrollTo(0, 0); break;
       case 'add-method': openMethodSheet(null); break;
@@ -892,7 +1008,27 @@
     }
   }
 
+  function swipeDelete(id) {
+    var e = store.entry(id);
+    if (!e) return;
+    var done = function () { swipe.open = null; save('Deleted'); };
+    if (e.recurringId && store.rule(e.recurringId)) {
+      askScope('delete').then(function (scope) {
+        if (!scope) { closeSwipe(); return; }
+        store.deleteEntry(id, scope);
+        done();
+      });
+    } else {
+      confirmBox('Delete this entry?', '', 'Delete', true).then(function (ok) {
+        if (!ok) { closeSwipe(); return; }
+        store.deleteEntry(id);
+        done();
+      });
+    }
+  }
+
   function bindGlobal() {
+    bindSwipe();
     $('#view').addEventListener('click', onViewClick);
     $('#view').addEventListener('input', function (ev) {
       if (ev.target.id === 'q') { ui.q = ev.target.value; ui.limit = 150; $('#hist-list').innerHTML = historyList(); }

@@ -100,6 +100,9 @@
       'สุขภาพ': '💊', 'บันเทิง': '🎬', 'เกม': '🎮', 'อื่นๆ': '📦' },
     income: { 'เงินเดือน': '💼', 'สอนพิเศษ': '📚', 'ดอกเบี้ยเงินฝาก/สลากออมสิน': '🏦', 'อื่นๆ': '💰' }
   };
+  function isIconImage(s) {
+    return typeof s === 'string' && s.length < 200000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(s);
+  }
   var TYPE_LABEL = { income: 'รายรับ', expense: 'รายจ่าย', transfer: 'โอน' };
   var KIND_LABEL = { cash: 'เงินสด', bank: 'บัญชีธนาคาร', card: 'บัตรเครดิต' };
   var FREQ_LABEL = { daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly', yearly: 'Yearly' };
@@ -221,6 +224,8 @@
   Store.prototype._migrate = function () {
     var self = this;
     this.categories.forEach(function (c) {
+      // a picture must be a small image stored inside the category; anything else is dropped
+      if (c.image && !isIconImage(c.image)) { delete c.image; self._put('categories', c); }
       if (c.icon !== undefined) return;
       var map = DEFAULT_ICONS[c.type] || {};
       c.icon = map[c.name] || '';
@@ -822,7 +827,7 @@
     Store: Store, MemoryBackend: MemoryBackend, IDBBackend: IDBBackend,
     toCSV: toCSV, toXLSX: toXLSX, crc32: crc32, checkBackup: checkBackup,
     TYPE_LABEL: TYPE_LABEL, KIND_LABEL: KIND_LABEL, FREQ_LABEL: FREQ_LABEL, EXPORT_HEADERS: EXPORT_HEADERS,
-    DEFAULT_CATEGORIES: DEFAULT_CATEGORIES, DEFAULT_ICONS: DEFAULT_ICONS
+    DEFAULT_CATEGORIES: DEFAULT_CATEGORIES, DEFAULT_ICONS: DEFAULT_ICONS, isIconImage: isIconImage
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Core;
   else root.Core = Core;
