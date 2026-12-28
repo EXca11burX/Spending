@@ -182,9 +182,12 @@
     this.backend = backend;
     this.today = (opts && opts.today) || function () { return todayStr(); };
     // A series with an end date is created in full when it is set up (up to maxYears ahead).
-    // A series with no end date is kept filled this many days ahead and topped up when the app opens.
-    this.aheadDays = (opts && opts.aheadDays != null) ? opts.aheadDays : 365;
+    // A series with no end date is created up to Dec 31 of the current year (or of its start year, if later);
+    // the next year's entries are added when the app is opened in that year.
     this.maxYears = (opts && opts.maxYears) || 10;
+    this.openEndUntil = (opts && opts.openEndUntil) || function (rule, today) {
+      return (today > rule.startDate ? today : rule.startDate).slice(0, 4) + '-12-31';
+    };
     this.entries = [];
     this.categories = [];
     this.methods = [];
@@ -335,7 +338,7 @@
   Store.prototype._generateRule = function (rule) {
     var today = this.today();
     var cap = (+today.slice(0, 4) + this.maxYears) + today.slice(4);
-    var until = rule.endDate ? minD(rule.endDate, cap) : addDays(today, this.aheadDays);
+    var until = rule.endDate ? minD(rule.endDate, cap) : this.openEndUntil(rule, today);
     var self = this;
     var dates = occurrencesBetween(rule, rule.generatedUntil, until);
     dates.forEach(function (d) { self._put('entries', self._makeOcc(rule, d)); });

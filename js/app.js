@@ -512,7 +512,7 @@
       var amt = r.type === 'income' ? money(r.amount, { sign: true }) : r.type === 'expense' ? money(-r.amount, { sign: true }) : money(r.amount);
       return '<button class="row" data-act="edit-rule" data-id="' + esc(r.id) + '"' + (ended ? ' style="opacity:.55"' : '') + '><div class="grow"><div class="title">' + esc(title) + '</div>' +
         '<div class="sub">' + esc(sub) + '</div></div><div class="amt ' + (r.type === 'income' ? 'pos' : '') + '">' + amt + '</div><span class="chev">›</span></button>';
-    }).join('') + '</div><p class="note">Every entry up to the End date is already in History (or the next 12 months when there is no End date), so you can edit or delete an upcoming one early. Editing here changes the whole series.</p>';
+    }).join('') + '</div><p class="note">Every entry up to the End date is already in History (or up to Dec 31 of this year when there is no End date), so you can edit or delete an upcoming one early. Editing here changes the whole series.</p>';
     return h;
   }
 
@@ -680,7 +680,7 @@
       h += '</div>';
       if (f.freq !== 'none') {
         h += '<p class="note">' + (mode === 'new'
-          ? 'All entries up to the End date are added as soon as you save. With no End date, the next 12 months are added and kept topped up.'
+          ? 'All entries up to the End date are added as soon as you save. With no End date, entries up to Dec 31 of this year are added, and the next year\'s are added when it starts.'
           : seriesRule ? 'Changes to Repeat and End date apply when you choose “This and following” or “All entries”.' : 'This entry becomes the first of a repeating series.') + '</p>';
       }
       h += '<div class="err" id="f-err"></div>';
