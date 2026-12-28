@@ -181,6 +181,8 @@
   function Store(backend, opts) {
     this.backend = backend;
     this.today = (opts && opts.today) || function () { return todayStr(); };
+    // repeating entries are created this many days ahead, so upcoming ones can be seen, edited or deleted early
+    this.aheadDays = (opts && opts.aheadDays != null) ? opts.aheadDays : 30;
     this.entries = [];
     this.categories = [];
     this.methods = [];
@@ -327,13 +329,13 @@
     };
   };
 
-  // create entries for all due occurrences not yet generated
+  // create entries for all occurrences up to the look-ahead date that aren't created yet
   Store.prototype._generateRule = function (rule) {
-    var today = this.today();
+    var until = addDays(this.today(), this.aheadDays);
     var self = this;
-    var dates = occurrencesBetween(rule, rule.generatedUntil, today);
+    var dates = occurrencesBetween(rule, rule.generatedUntil, until);
     dates.forEach(function (d) { self._put('entries', self._makeOcc(rule, d)); });
-    var gu = minD(today, rule.endDate);
+    var gu = minD(until, rule.endDate);
     if (!rule.generatedUntil || gu > rule.generatedUntil) {
       rule.generatedUntil = gu;
     }

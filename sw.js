@@ -1,5 +1,5 @@
 /* Offline support: cache the app files and serve them first from the cache. */
-var CACHE = 'money-v1';
+var CACHE = 'money-v2';
 var FILES = [
   './', './index.html', './css/app.css', './js/core.js', './js/app.js', './manifest.webmanifest',
   './icons/apple-touch-icon.png', './icons/icon-192.png', './icons/icon-512.png'

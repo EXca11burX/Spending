@@ -492,7 +492,7 @@
       var amt = r.type === 'income' ? money(r.amount, { sign: true }) : r.type === 'expense' ? money(-r.amount, { sign: true }) : money(r.amount);
       return '<button class="row" data-act="edit-rule" data-id="' + esc(r.id) + '"' + (ended ? ' style="opacity:.55"' : '') + '><div class="grow"><div class="title">' + esc(title) + '</div>' +
         '<div class="sub">' + esc(sub) + '</div></div><div class="amt ' + (r.type === 'income' ? 'pos' : '') + '">' + amt + '</div><span class="chev">›</span></button>';
-    }).join('') + '</div><p class="note">Entries are added automatically on their dates when you open the app. Editing here changes the whole series.</p>';
+    }).join('') + '</div><p class="note">Entries for the next 30 days are always in History, so you can edit or delete an upcoming one early. Editing here changes the whole series.</p>';
     return h;
   }
 
@@ -660,7 +660,7 @@
       h += '</div>';
       if (f.freq !== 'none') {
         h += '<p class="note">' + (mode === 'new'
-          ? 'Entries are added on each date automatically, starting with the date above. Leave End date empty to keep going.'
+          ? 'Entries for the next 30 days are added now, and later ones are added as the dates get closer. Leave End date empty to keep going.'
           : seriesRule ? 'Changes to Repeat and End date apply when you choose “This and following” or “All entries”.' : 'This entry becomes the first of a repeating series.') + '</p>';
       }
       h += '<div class="err" id="f-err"></div>';
