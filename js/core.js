@@ -103,7 +103,9 @@
   function isIconImage(s) {
     return typeof s === 'string' && s.length < 200000 && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+\/=]+$/.test(s);
   }
-  var TYPE_LABEL = { income: 'รายรับ', expense: 'รายจ่าย', transfer: 'โอน' };
+  var TYPE_LABEL = { income: 'Income', expense: 'Expense', transfer: 'Transfer' };
+  // Thai words still match in search, so either language finds entries
+  var TYPE_LABEL_TH = { income: 'รายรับ', expense: 'รายจ่าย', transfer: 'โอน' };
   var KIND_LABEL = { cash: 'เงินสด', bank: 'บัญชีธนาคาร', card: 'บัตรเครดิต' };
   var FREQ_LABEL = { daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly', yearly: 'Yearly' };
   var STORES = ['entries', 'categories', 'methods', 'recurring', 'meta'];
@@ -644,7 +646,7 @@
       if (type && type !== 'all' && e.type !== type) return false;
       if (!q) return true;
       var c = self.cat(e.categoryId), m = self.method(e.methodId), t = self.method(e.toMethodId);
-      var hay = [e.note, c && c.name, m && m.name, t && t.name, TYPE_LABEL[e.type], String(e.amount), e.date]
+      var hay = [e.note, c && c.name, m && m.name, t && t.name, TYPE_LABEL[e.type], TYPE_LABEL_TH[e.type], String(e.amount), e.date]
         .join(' ').toLowerCase();
       return hay.indexOf(q) >= 0;
     }).sort(function (a, b) {
