@@ -134,8 +134,7 @@ img.mini { width: 18px; height: 18px; border-radius: 5px; object-fit: cover; ver
 .sw-right { right: 0; }
 .swipe.show-left .sw-left, .swipe.show-right .sw-right { visibility: visible; }
 .sw-left button, .sw-right button { border: 0; color: #fff; font-size: 15px; font-weight: 600; padding: 0; }
-.sw-edit { width: 84px; background: #8e8e93; }
-.sw-dup { width: 84px; background: var(--accent); }
+.sw-dup { width: 100px; background: var(--accent); }
 .sw-del { width: 88px; background: var(--red); }
 .badge { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 6px; background: var(--card2); color: var(--muted); margin-left: 6px; vertical-align: 1px; }
 .empty { text-align: center; color: var(--muted); padding: 28px 16px; }

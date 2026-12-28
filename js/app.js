@@ -317,15 +317,15 @@
     return h;
   }
 
-  // History row with swipe actions: swipe right shows Edit and Duplicate, swipe left shows Delete
+  // History row with swipe actions: swipe right shows Duplicate, swipe left shows Delete (a tap opens Edit)
   function swipeRow(e) {
     return '<div class="swipe" data-id="' + esc(e.id) + '">' +
-      '<div class="sw-left"><button data-act="sw-edit" class="sw-edit">Edit</button><button data-act="sw-dup" class="sw-dup">Duplicate</button></div>' +
+      '<div class="sw-left"><button data-act="sw-dup" class="sw-dup">Duplicate</button></div>' +
       '<div class="sw-right"><button data-act="sw-del" class="sw-del">Delete</button></div>' +
       entryRow(e).replace('class="row"', 'class="row fg"') + '</div>';
   }
 
-  var SW_LEFT = 168, SW_RIGHT = 88;
+  var SW_LEFT = 100, SW_RIGHT = 88;
   var swipe = { el: null, open: null };
   function setX(el, x, anim) {
     el.style.transition = anim ? 'transform .2s ease' : 'none';
@@ -367,7 +367,7 @@
       if (!s0.horiz) return;
       swipe.justSwiped = Date.now();
       var x = s0.base + s0.dx;
-      var target = x > 60 ? SW_LEFT : x < -50 ? -SW_RIGHT : 0;
+      var target = x > 50 ? SW_LEFT : x < -50 ? -SW_RIGHT : 0;
       setX(s0.fg, target, true);
       swipe.open = target ? s0.fg : null;
     }
@@ -990,7 +990,6 @@
       case 'more': ui.limit += 300; render(); break;
       case 'up-all': ui.upAll = !ui.upAll; render(); break;
       case 'edit-entry': closeSwipe(); openEntryForm({ entry: store.entry(id) }); break;
-      case 'sw-edit': closeSwipe(); openEntryForm({ entry: store.entry(t.closest('.swipe').getAttribute('data-id')) }); break;
       case 'sw-dup': closeSwipe(); openEntryForm({ copyOf: store.entry(t.closest('.swipe').getAttribute('data-id')) }); break;
       case 'sw-del': swipeDelete(t.closest('.swipe').getAttribute('data-id')); break;
       case 'edit-budgets': openBudgetSheet(); break;
