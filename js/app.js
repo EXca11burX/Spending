@@ -58,9 +58,22 @@
   function catColor(cat) {
     if (!cat) return '#8e8e93';
     var pal = cat.type === 'income' ? INCOME_PALETTE : PALETTE;
-    var i = store.catsOf(cat.type).indexOf(cat);
+    var i = store.catsOf(cat.type).findIndex(function (x) { return x.id === cat.id; });
     return pal[((i % pal.length) + pal.length) % pal.length];
   }
+  var ICON_CHOICES = ['🍜', '🍚', '🍔', '☕', '🧋', '🍺', '🛒', '🚌', '🚇', '🚕', '⛽', '🚗', '✈️', '🛍️', '👕', '💄', '🏠', '💡', '💧',
+    '📱', '🌐', '📺', '🎵', '💊', '🏥', '🏋️', '🎬', '🎮', '🎁', '🐶', '👶', '🎓', '📚', '✏️', '💼', '💰', '🏦', '📈', '🧾', '💳',
+    '🔧', '❤️', '🙏', '🎉', '📦'];
+  function catDot(c) {
+    if (!c) return '<span class="dot" style="background:#8e8e93">?</span>';
+    var col = catColor(c);
+    if (c.icon) return '<span class="dot icon" style="background:' + col + '33">' + esc(c.icon) + '</span>';
+    return '<span class="dot" style="background:' + col + '">' + esc(c.name.charAt(0)) + '</span>';
+  }
+  function catLabel(c) {
+    return c ? (c.icon ? esc(c.icon) + ' ' : '') + esc(c.name) : '—';
+  }
+
   function toast(msg) {
     var t = $('#toast');
     t.textContent = msg;
@@ -204,7 +217,7 @@
         }).join('') + (items.length > 6 ? '<div class="li muted small">+' + (items.length - 6) + ' more</div>' : '') + '</div></div>';
       h += '<div class="catlist">' + items.map(function (it) {
         return '<div class="row"><span class="sw" style="width:10px;height:10px;border-radius:3px;background:' + catColor(it.cat) + '"></span>' +
-          '<div class="grow"><div class="title">' + esc(it.cat ? it.cat.name : '—') + '</div></div>' +
+          '<div class="grow"><div class="title">' + catLabel(it.cat) + '</div></div>' +
           '<div class="amt">' + money(it.amt) + '</div></div>';
       }).join('') + '</div>';
     }
@@ -245,7 +258,7 @@
       sub = (m ? m.name : '?');
       amt = money(e.type === 'income' ? e.amount : -e.amount, { sign: true });
       amtCls = e.type === 'income' ? 'pos' : '';
-      dot = '<span class="dot" style="background:' + catColor(c) + '">' + esc((c ? c.name : '?').charAt(0)) + '</span>';
+      dot = catDot(c);
     }
     if (e.note) sub += ' · ' + e.note;
     return '<button class="row" data-act="edit-entry" data-id="' + esc(e.id) + '">' + dot +
@@ -254,7 +267,7 @@
   }
 
   function viewHistory() {
-    var h = '<div class="topbar"><h1>History</h1></div>';
+    var h = '<div class="topbar"><h1>History</h1>' + monthNav() + '</div>';
     h += '<input id="q" class="search" type="search" placeholder="Search" value="' + esc(ui.q) + '" autocomplete="off">';
     h += '<div class="chips" style="margin-bottom:4px">' + ['all', 'expense', 'income', 'transfer'].map(function (t) {
       return '<button class="chip ' + (ui.filter === t ? 'on' : '') + '" data-act="filter" data-v="' + t + '">' + (t === 'all' ? 'All' : C.TYPE_LABEL[t]) + '</button>';
@@ -277,26 +290,41 @@
     return h;
   }
 
+  // entries split into upcoming (nearest first) and today-and-earlier (newest first)
+  function splitByToday(list) {
+    var today = C.todayStr();
+    return {
+      up: list.filter(function (e) { return e.date > today; }).reverse(),
+      past: list.filter(function (e) { return e.date <= today; })
+    };
+  }
+
   function historyList() {
     var h = '';
-    var list = store.search(ui.q, ui.filter);
-    if (!list.length) {
-      return '<div class="empty">' + (store.entries.length ? 'No entries match your search.' : 'No entries yet. Tap + to add one.') + '</div>';
+    var searching = !!ui.q.trim();
+    var list = searching ? store.search(ui.q, ui.filter) : store.monthEntries(ui.month, ui.filter);
+    if (searching) h += '<p class="note" style="margin-top:4px">Results from all months</p>';
+    else {
+      var inc = 0, exp = 0;
+      list.forEach(function (e) { if (e.type === 'income') inc += e.amount; else if (e.type === 'expense') exp += e.amount; });
+      h += '<div class="monthsum"><span>Income <b class="pos">' + money(inc) + '</b></span><span>Expense <b class="neg">' + money(exp) + '</b></span></div>';
     }
-    var today = C.todayStr();
-    // upcoming: nearest first; past and today: newest first
-    var up = list.filter(function (e) { return e.date > today; }).reverse();
-    var past = list.filter(function (e) { return e.date <= today; });
+    if (!list.length) {
+      return h + '<div class="empty">' + (searching ? 'No entries match your search.' :
+        store.entries.length ? 'No entries in ' + esc(monthLabel(ui.month)) + '.' : 'No entries yet. Tap + to add one.') + '</div>';
+    }
+    var parts = splitByToday(list);
+    var up = parts.up, past = parts.past;
     if (up.length) {
-      var showUp = ui.upAll ? up : up.slice(0, 3);
+      // when searching across months, show the nearest few; in a month view, show them all
+      var collapse = searching && up.length > 3 && !ui.upAll;
       h += '<div class="section-title" style="margin-top:12px">Upcoming (' + up.length + ')</div>';
-      h += dateGroups(showUp);
-      if (up.length > 3) {
+      h += dateGroups(collapse ? up.slice(0, 3) : up);
+      if (searching && up.length > 3) {
         h += '<div style="margin-top:10px"><button class="btn secondary" data-act="up-all">' +
           (ui.upAll ? 'Show fewer upcoming' : 'Show all upcoming (' + up.length + ')') + '</button></div>';
       }
-      h += '<div class="section-title">Today and earlier</div>';
-      if (!past.length) h += '<div class="empty">Nothing yet.</div>';
+      if (past.length) h += '<div class="section-title">Today and earlier</div>';
     }
     var shown = past.slice(0, ui.limit);
     h += dateGroups(shown);
@@ -310,7 +338,7 @@
   function budgetRow(b) {
     var pct = Math.min(b.pct, 1) * 100;
     var left = b.budget - b.spent;
-    return '<div class="budget"><div class="top"><b>' + esc(b.cat.name) + '</b><span class="' + (b.level === 'over' ? 'lvl-over' : b.level === 'warn' ? 'lvl-warn' : '') + '">' +
+    return '<div class="budget"><div class="top"><b>' + catLabel(b.cat) + '</b><span class="' + (b.level === 'over' ? 'lvl-over' : b.level === 'warn' ? 'lvl-warn' : '') + '">' +
       money(b.spent) + ' <span class="muted">/ ' + money(b.budget) + '</span></span></div>' +
       '<div class="bar ' + b.level + '"><i style="width:' + pct.toFixed(1) + '%"></i></div>' +
       '<div class="meta"><span>' + Math.round(b.pct * 100) + '% used</span><span class="' + (left < 0 ? 'lvl-over' : '') + '">' +
@@ -334,7 +362,7 @@
     }
     if (without.length) {
       h += '<div class="section-title">Spending without a budget</div><div class="card">' + without.map(function (b) {
-        return '<div class="row"><div class="grow"><div class="title">' + esc(b.cat.name) + '</div></div><div class="amt">' + money(b.spent) + '</div></div>';
+        return '<div class="row"><div class="grow"><div class="title">' + catLabel(b.cat) + '</div></div><div class="amt">' + money(b.spent) + '</div></div>';
       }).join('') + '</div>';
     }
     h += '<div style="margin-top:18px"><button class="btn" data-act="edit-budgets">Set budgets</button></div>';
@@ -346,7 +374,7 @@
     var cats = store.catsOf('expense');
     var html = '<div class="sheethead"><button class="cancel">Cancel</button><h2>Monthly budgets</h2><button class="save">Save</button></div>' +
       '<div class="card">' + cats.map(function (c) {
-        return '<div class="field"><label>' + esc(c.name) + '</label><input inputmode="decimal" data-cat="' + esc(c.id) + '" placeholder="No budget" value="' +
+        return '<div class="field"><label>' + catLabel(c) + '</label><input inputmode="decimal" data-cat="' + esc(c.id) + '" placeholder="No budget" value="' +
           (c.budget ? esc(c.budget) : '') + '"></div>';
       }).join('') + '</div><p class="note">Leave a field empty for no budget.</p>';
     var L = openLayer(html, 'sheet');
@@ -449,32 +477,61 @@
       '<button data-v="income" class="' + (ui.catType === 'income' ? 'on' : '') + '">Income</button></div>';
     var cats = store.catsOf(ui.catType);
     h += '<div class="card">' + cats.map(function (c, i) {
-      return '<div class="row"><span class="dot" style="background:' + catColor(c) + '">' + esc(c.name.charAt(0)) + '</span>' +
+      return '<div class="row">' + catDot(c) +
         '<button class="grow linkbtn" style="text-align:left;color:var(--text)" data-act="edit-cat" data-id="' + esc(c.id) + '">' + esc(c.name) + '</button>' +
         '<button class="linkbtn" data-act="move-cat" data-id="' + esc(c.id) + '" data-d="-1" aria-label="Move up"' + (i === 0 ? ' disabled style="opacity:.3"' : '') + '>↑</button>' +
         '<button class="linkbtn" data-act="move-cat" data-id="' + esc(c.id) + '" data-d="1" aria-label="Move down"' + (i === cats.length - 1 ? ' disabled style="opacity:.3"' : '') + '>↓</button></div>';
     }).join('') + '</div>';
     h += '<div style="margin-top:14px"><button class="btn" data-act="add-cat">Add category</button></div>';
-    h += '<p class="note">Tap a name to rename or delete it. Entries in a deleted category move to อื่นๆ.</p>';
+    h += '<p class="note">Tap a name to change its icon, rename it or delete it. Entries in a deleted category move to อื่นๆ.</p>';
     return h;
   }
 
   function openCategorySheet(c) {
     var isNew = !c;
-    c = c ? Object.assign({}, c) : { name: '', type: ui.catType };
+    c = c ? Object.assign({}, c) : { name: '', type: ui.catType, icon: '' };
+    var icon = c.icon || '';
     var html = '<div class="sheethead"><button class="cancel">Cancel</button><h2>' + (isNew ? 'New category' : 'Edit category') + '</h2><button class="save">Save</button></div>' +
+      '<div class="iconhead"><span id="c-prev"></span></div>' +
       '<div class="card"><div class="field"><label>Name</label><input id="c-name" value="' + esc(c.name) + '" placeholder="Category name"></div>' +
-      '<div class="field"><label>Type</label><input disabled value="' + esc(C.TYPE_LABEL[c.type]) + '"></div></div><div class="err" id="c-err"></div>' +
+      '<div class="field"><label>Type</label><input disabled value="' + esc(C.TYPE_LABEL[c.type]) + '"></div>' +
+      '<div class="field"><label>Own emoji</label><input id="c-emoji" placeholder="Type one" maxlength="16" value=""></div></div>' +
+      '<div class="section-title" style="margin-top:4px">Icon</div><div class="iconpick">' +
+      '<button data-icon="" class="none">None</button>' +
+      ICON_CHOICES.map(function (e) { return '<button data-icon="' + esc(e) + '">' + esc(e) + '</button>'; }).join('') + '</div>' +
+      '<div class="err" id="c-err"></div>' +
       (isNew ? '' : '<div style="margin-top:20px"><button class="btn danger" id="c-del">Delete category</button></div>');
     var L = openLayer(html, 'sheet');
+    function preview() {
+      var name = $('#c-name', L.el).value.trim() || c.name || '?';
+      var fake = Object.assign({}, isNew ? { type: c.type } : store.cat(c.id), { name: name, icon: icon });
+      if (isNew) fake.id = '__new';
+      $('#c-prev', L.el).innerHTML = catDot(isNew ? Object.assign(fake, { type: c.type }) : fake);
+      $$('[data-icon]', L.el).forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-icon') === icon); });
+    }
+    function firstGlyph(str) {
+      str = (str || '').trim();
+      if (!str) return '';
+      if (typeof Intl !== 'undefined' && Intl.Segmenter) {
+        var it = new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(str)[Symbol.iterator]().next();
+        return it.value ? it.value.segment : '';
+      }
+      return Array.from(str).slice(0, 2).join('');
+    }
+    $$('[data-icon]', L.el).forEach(function (b) {
+      b.onclick = function () { icon = b.getAttribute('data-icon'); $('#c-emoji', L.el).value = ''; preview(); };
+    });
+    $('#c-emoji', L.el).addEventListener('input', function () { var g = firstGlyph(this.value); if (g) { icon = g; preview(); } });
+    $('#c-name', L.el).addEventListener('input', preview);
+    preview();
     $('.cancel', L.el).onclick = L.close;
     $('.save', L.el).onclick = function () {
       var name = $('#c-name', L.el).value.trim();
       if (!name) { $('#c-err', L.el).textContent = 'Enter a name.'; return; }
       var dup = store.catsOf(c.type).some(function (x) { return x.name === name && x.id !== c.id; });
       if (dup) { $('#c-err', L.el).textContent = 'That category already exists.'; return; }
-      c.name = name;
-      store.saveCategory(isNew ? c : Object.assign(store.cat(c.id), { name: name }));
+      if (isNew) store.saveCategory({ name: name, type: c.type, icon: icon });
+      else store.saveCategory(Object.assign(store.cat(c.id), { name: name, icon: icon }));
       L.close();
       save('Saved');
     };
@@ -656,7 +713,7 @@
       h += '<div class="amount-wrap"><span class="cur">฿</span><input id="f-amount" inputmode="decimal" placeholder="0" aria-label="Amount" value="' + esc(f.amount === '' ? '' : f.amount) + '"></div>';
       if (f.type !== 'transfer') {
         h += '<div class="section-title" style="margin-top:4px">Category</div><div class="catgrid">' + cats.map(function (c) {
-          return '<button data-cat="' + esc(c.id) + '" class="' + (f.categoryId === c.id ? 'on' : '') + '">' + esc(c.name) + '</button>';
+          return '<button data-cat="' + esc(c.id) + '" class="' + (f.categoryId === c.id ? 'on' : '') + '">' + (c.icon ? '<span class="ci">' + esc(c.icon) + '</span>' : '') + '<span>' + esc(c.name) + '</span></button>';
         }).join('') + '</div>';
       }
       h += '<div class="card" style="margin-top:16px">';
@@ -815,7 +872,7 @@
     var act = t.getAttribute('data-act');
     var id = t.getAttribute('data-id');
     switch (act) {
-      case 'month': ui.month = C.addMonthsKey(ui.month, +t.getAttribute('data-d')); render(); break;
+      case 'month': ui.month = C.addMonthsKey(ui.month, +t.getAttribute('data-d')); ui.limit = 150; render(); break;
       case 'filter': ui.filter = t.getAttribute('data-v'); ui.limit = 150; render(); break;
       case 'more': ui.limit += 300; render(); break;
       case 'up-all': ui.upAll = !ui.upAll; render(); break;

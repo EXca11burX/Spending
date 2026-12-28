@@ -95,6 +95,11 @@
     expense: ['อาหาร', 'เดินทาง', 'ช้อปปิ้ง', 'ที่พัก/ค่าน้ำไฟ', 'Subscription', 'สุขภาพ', 'บันเทิง', 'เกม', 'อื่นๆ'],
     income: ['เงินเดือน', 'สอนพิเศษ', 'ดอกเบี้ยเงินฝาก/สลากออมสิน', 'อื่นๆ']
   };
+  var DEFAULT_ICONS = {
+    expense: { 'อาหาร': '🍜', 'เดินทาง': '🚌', 'ช้อปปิ้ง': '🛍️', 'ที่พัก/ค่าน้ำไฟ': '🏠', 'Subscription': '📺',
+      'สุขภาพ': '💊', 'บันเทิง': '🎬', 'เกม': '🎮', 'อื่นๆ': '📦' },
+    income: { 'เงินเดือน': '💼', 'สอนพิเศษ': '📚', 'ดอกเบี้ยเงินฝาก/สลากออมสิน': '🏦', 'อื่นๆ': '💰' }
+  };
   var TYPE_LABEL = { income: 'รายรับ', expense: 'รายจ่าย', transfer: 'โอน' };
   var KIND_LABEL = { cash: 'เงินสด', bank: 'บัญชีธนาคาร', card: 'บัตรเครดิต' };
   var FREQ_LABEL = { daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly', yearly: 'Yearly' };
@@ -206,8 +211,20 @@
       self.meta = {};
       (d.meta || []).forEach(function (m) { self.meta[m.id] = m.value; });
       if (!self.meta.seeded) self._seed();
+      self._migrate();
       self.generateRecurring();
       return self.commit();
+    });
+  };
+
+  // give categories made before icons existed the default icon for their name (only once per category)
+  Store.prototype._migrate = function () {
+    var self = this;
+    this.categories.forEach(function (c) {
+      if (c.icon !== undefined) return;
+      var map = DEFAULT_ICONS[c.type] || {};
+      c.icon = map[c.name] || '';
+      self._put('categories', c);
     });
   };
 
@@ -624,6 +641,10 @@
     });
   };
 
+  Store.prototype.monthEntries = function (key, type) {
+    return this.search('', type).filter(function (e) { return monthKey(e.date) === key; });
+  };
+
   // ---------- export ----------
   Store.prototype.exportRows = function (from, to) {
     var self = this;
@@ -789,6 +810,7 @@
       obj[s].forEach(function (o) { self._put(s, o); });
     });
     self.setMeta('seeded', true);
+    self._migrate();
     self.generateRecurring();
     return self.commit().then(function () { return null; });
   };
@@ -800,7 +822,7 @@
     Store: Store, MemoryBackend: MemoryBackend, IDBBackend: IDBBackend,
     toCSV: toCSV, toXLSX: toXLSX, crc32: crc32, checkBackup: checkBackup,
     TYPE_LABEL: TYPE_LABEL, KIND_LABEL: KIND_LABEL, FREQ_LABEL: FREQ_LABEL, EXPORT_HEADERS: EXPORT_HEADERS,
-    DEFAULT_CATEGORIES: DEFAULT_CATEGORIES
+    DEFAULT_CATEGORIES: DEFAULT_CATEGORIES, DEFAULT_ICONS: DEFAULT_ICONS
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Core;
   else root.Core = Core;

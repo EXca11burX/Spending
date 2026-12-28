@@ -111,6 +111,16 @@ button { cursor: pointer; }
 .row .amt { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .row .chev { color: var(--muted); font-size: 18px; }
 .dot { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 15px; font-weight: 600; flex: 0 0 auto; }
+.dot.icon { font-size: 19px; line-height: 1; }
+.iconhead { display: flex; justify-content: center; margin: 4px 0 14px; }
+.iconhead .dot { width: 64px; height: 64px; font-size: 30px; }
+.iconhead .dot.icon { font-size: 34px; }
+.iconpick { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 6px; }
+.iconpick button { border: 1px solid var(--line); background: var(--card); border-radius: 10px; height: 46px; font-size: 22px; padding: 0; }
+.iconpick button.none { font-size: 12px; color: var(--muted); }
+.iconpick button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, var(--card)); box-shadow: 0 0 0 1px var(--accent) inset; }
+.monthsum { display: flex; gap: 16px; font-size: 14px; color: var(--muted); margin: 2px 4px 0; font-variant-numeric: tabular-nums; }
+.monthsum b { font-weight: 600; }
 .badge { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 6px; background: var(--card2); color: var(--muted); margin-left: 6px; vertical-align: 1px; }
 .empty { text-align: center; color: var(--muted); padding: 28px 16px; }
 .datehead { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin: 16px 4px 6px; }
@@ -180,7 +190,9 @@ button { cursor: pointer; }
   font-size: 44px; font-weight: 700; letter-spacing: -1px; font-variant-numeric: tabular-nums; padding: 0;
 }
 .catgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 8px; }
-.catgrid button { border: 1px solid var(--line); background: var(--card2); border-radius: 10px; padding: 9px 6px; font-size: 14px; line-height: 1.2; min-height: 44px; }
+.catgrid button { border: 1px solid var(--line); background: var(--card2); border-radius: 10px; padding: 8px 6px; font-size: 14px; line-height: 1.2; min-height: 44px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
+.catgrid button .ci { font-size: 22px; line-height: 1; }
 .catgrid button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 .err { color: var(--red); font-size: 14px; margin: 10px 4px 0; min-height: 0; }
 
